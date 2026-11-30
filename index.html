@@ -1721,10 +1721,10 @@ function planoCardHTML(c){
 }
 function planejamentoHTML(){
   var adm=sessao==='admin';
-  return '<div class="insight">'+icon('alert')+' Depois da matrícula, o aluno fica aqui até o <b>Administrador</b> montar o plano de atendimento: período, dias e horários, profissionais, objetivos e sequência de aulas. Sem plano não há agenda, aula nem mensalidade. Ao salvar, o sistema gera o cronograma e a primeira mensalidade.</div>'+
+  return '<div class="insight">'+icon('alert')+' Depois da matrícula, o aluno fica aqui até o <b>Administrador</b> montar o plano de atendimento: período, dias e horários, profissionais, objetivos e sequência de aulas. A anamnese pode ser feita antes do plano, também só pelo Administrador. Sem plano não há agenda, aula nem mensalidade. Ao salvar, o sistema gera o cronograma e a primeira mensalidade.</div>'+
     cardList('Em planejamento','Matriculados, esperando o plano de atendimento',planejar.map(function(x){
-      var right=x.st==='pronto'?chip('Plano pronto · ativo','good'):adm?btn('Montar plano','montar-plano',x.id,'pri','edit'):chip('Aguardando o Thiago','warn');
-      var sub=x.st==='pronto'?x.rel+': '+x.resp+' · '+diasTxt(x.pa)+' às '+x.pa.hora+' com '+x.pa.profs[0]+' · '+x.aulas+' aulas geradas até '+dm(x.pa.fim):x.rel+': '+x.resp+' · prefere '+x.pref+' · matriculado '+(x.desde.getTime()===diasAtras(0).getTime()?'hoje':'em '+dm(x.desde));
+      var right=x.st==='pronto'?chip('Plano pronto · ativo','good'):adm?(x.anam?'':btn('Anamnese','cad-abrir',x.id+'|2','',''))+btn('Montar plano','montar-plano',x.id,'pri','edit'):chip('Aguardando o Thiago','warn');
+      var sub=x.st==='pronto'?x.rel+': '+x.resp+' · '+diasTxt(x.pa)+' às '+x.pa.hora+' com '+x.pa.profs[0]+' · '+x.aulas+' aulas geradas até '+dm(x.pa.fim):x.rel+': '+x.resp+' · prefere '+x.pref+' · matriculado '+(x.desde.getTime()===diasAtras(0).getTime()?'hoje':'em '+dm(x.desde))+(adm?(x.anam?' · anamnese feita':' · sem anamnese'):'');
       return li(av(x.ini,x.st==='pronto'?'good':'warn'),x.ini+' · '+x.idade+' anos · Plano '+PNOME[x.plano]+' ('+PVEZ[x.plano]+'x por semana)',sub,right,null)}),'','Ninguém esperando plano.');
 }
 function renovarHTML(){
@@ -1742,6 +1742,101 @@ function inativosHTML(f){
     cardList('Inativos',l.length+' saídas com motivo registrado. O histórico fica guardado; se o aluno voltar, a rematrícula usa o mesmo cadastro.',l.map(function(s){
       return li(av(s.ini),s.ini+' · '+s.idade+' anos · saiu em '+my(s.saida),MOTN[s.motivo]+' · '+s.rel+': '+s.resp+' · era '+PNOME[s.plano]+' com '+s.prof,chip(s.st==='voltou'?'Voltou':'Inativo',s.st==='voltou'?'good':'mute'),null)}))+
     '<div class="insight">O fluxo de recuperação (WhatsApp do último responsável e resultado em 2 toques) entra depois da versão 1, com o módulo Recuperação.</div>';
+}
+/* ---------- cadastro do aluno (HLD, seção 06): pré-matrícula → matrícula → anamnese → plano de atendimento ----------
+   Admin e Gestor registram a pré-matrícula e matriculam. Anamnese e plano são só do Administrador (dado sensível).
+   Matriculado sem plano fica "Em planejamento": sem aula e sem mensalidade até o plano ficar pronto. */
+var cad=null;
+var CAD_ANAM={diag:['TEA','TDAH','Atraso no desenvolvimento','Síndrome de Down','Sem diagnóstico','Outro'],
+  ter:['Fonoaudiologia','Terapia ocupacional','Psicologia','ABA','Fisioterapia','Nenhuma'],
+  com:['Verbal','Pouco verbal','Não verbal','Comunicação alternativa'],sens:['Barulho','Toque','Luz forte','Texturas','Nenhuma observada']};
+function cadAdmin(){return sessao==='admin'}
+function cadAbrir(passo,m,pre){
+  cad={passo:passo,mid:m?m.id:null,pre:pre?pre.id:null,v:{}};
+  if(pre) cad.v={aluno:pre.ini,idade:pre.idade,resp:pre.resp,rel:pre.rel,plano:[['basico','essencial','premium'].indexOf(pre.plano)],obsPre:pre.hor};
+  openModal(cadHTML());
+}
+function cadLer(){
+  var box=document.getElementById('modal-c'); if(!cad||!box) return;
+  [].forEach.call(box.querySelectorAll('[name]'),function(e){cad.v[e.name]=e.type==='checkbox'?e.checked:e.value});
+  [].forEach.call(box.querySelectorAll('[data-pick]'),function(g){cad.v[g.getAttribute('data-pick')]=[].map.call(g.children,function(x,i){return x.classList.contains('on')?i:-1}).filter(function(i){return i>-1})});
+}
+function cadV(k,d){return cad.v[k]!=null?cad.v[k]:d}
+function cadIn(k,label,attrs,d){return '<label class="fld"><span>'+label+'</span><input class="inp" name="'+k+'" value="'+esc(cadV(k,d||''))+'" '+(attrs||'')+'></label>'}
+function cadTx(k,label,ph){return '<label class="fld"><span>'+label+'</span><textarea class="inp" name="'+k+'" rows="3" placeholder="'+esc(ph||'')+'">'+cadV(k,'')+'</textarea></label>'}
+function cadSel(k,label,opts,d){var v=cadV(k,d);return '<label class="fld"><span>'+label+'</span><select class="inp" name="'+k+'">'+opts.map(function(o){var arr=Array.isArray(o),val=arr?o[0]:o,t=arr?o[1]:o;return '<option value="'+esc(val)+'"'+(String(val)===String(v)?' selected':'')+'>'+t+'</option>'}).join('')+'</select></label>'}
+function cadPick(k,label,opts,d,single){return '<div class="fld"><span>'+label+'</span>'+pickGroup(k,opts,cadV(k,d),single)+'</div>'}
+function cadPlanoK(){return ['basico','essencial','premium'][cadV('plano',[1])[0]]||'essencial'}
+function cadPassos(){
+  var nomes=cadAdmin()?['Cadastro','Contrato','Anamnese','Plano']:['Cadastro','Contrato'];
+  return '<ol class="passos">'+nomes.map(function(t,i){return '<li class="'+(cad.passo>i?'ok':cad.passo===i?'on':'')+'">'+t+'</li>'}).join('')+'</ol>';
+}
+function cadM(){return planejar.filter(function(x){return x.id===cad.mid})[0]}
+function cadHTML(){
+  var p=cad.passo,m=cadM(),h,err='<div class="auth-err" id="cad-err" role="alert"></div>';
+  if(p===0){
+    h='<h2 id="modal-t">'+(cad.pre?'Matricular '+cad.v.aluno:'Novo aluno')+'</h2><p class="cs">'+(cad.pre?'Dados da pré-matrícula já preenchidos. Confira e complete.':'Cadastro do aluno e do responsável financeiro.')+'</p>'+cadPassos()+
+      '<div class="ct" style="margin-top:4px">Aluno</div>'+
+      cadIn('aluno','Nome completo','required autocomplete="off"')+
+      '<div class="two">'+cadIn('nasc','Data de nascimento','type="date"')+cadIn('escola','Escola (opcional)','autocomplete="off"')+'</div>'+
+      '<div class="ct" style="margin-top:4px">Responsável financeiro</div>'+
+      cadIn('resp','Nome completo','required autocomplete="off"')+
+      '<div class="two">'+cadSel('rel','Parentesco',['Mãe','Pai','Avó ou avô','Outro'],'Mãe')+cadIn('cpf','CPF','inputmode="numeric" placeholder="000.000.000-00"')+'</div>'+
+      '<div class="two">'+cadIn('fone','WhatsApp','type="tel" placeholder="(82) 9 0000-0000" required')+cadIn('email','E-mail','type="email" autocomplete="off"')+'</div>'+
+      cadIn('resp2','Segundo responsável (opcional)','autocomplete="off" placeholder="quem também acompanha"')+
+      cadPick('lgpd','Termo de consentimento (LGPD)',['Enviar por link no WhatsApp','Assinado presencialmente'],[0],true)+
+      err+'<div class="acts">'+'<button type="button" class="btn" data-close>Cancelar</button>'+btn('Próximo: contrato','cad-ir','1','pri','')+'</div>';
+  } else if(p===1){
+    var pk=cadPlanoK();
+    h='<h2 id="modal-t">Contrato de '+cad.v.aluno.split(' ')[0]+'</h2><p class="cs">Plano comercial, valor e vencimento.</p>'+cadPassos()+
+      cadPick('plano','Plano',['Básico · 1x por semana · '+brl(450),'Essencial · 2x por semana · '+brl(880),'Premium · 3x por semana · '+brl(1100)],[1],true)+
+      '<div class="two">'+cadIn('valor','Valor acordado por mês','inputmode="decimal" placeholder="valor da tabela"')+cadSel('venc','Vencimento',[['5','todo dia 5'],['10','todo dia 10'],['15','todo dia 15'],['20','todo dia 20']],'10')+'</div>'+
+      '<label class="check"><input type="checkbox" name="taxa"'+(cadV('taxa',false)?' checked':'')+'> Cobrar taxa de matrícula (lançamento avulso, fora da mensalidade)</label>'+
+      (cad.v.obsPre?'<div class="insight">Na pré-matrícula, a família preferiu <b>'+cad.v.obsPre+'</b>.</div>':'')+
+      '<div class="insight">A primeira mensalidade só é gerada quando o plano de atendimento ficar pronto. Até lá, o aluno fica <b>Em planejamento</b>, sem aula e sem cobrança.</div>'+
+      err+'<div class="acts">'+btn('Voltar','cad-ir','0','','')+
+      (cadAdmin()?btn('Matricular e montar o plano depois','cad-matricular','depois','','')+btn('Matricular e seguir para a anamnese','cad-matricular','seguir','pri','check'):btn('Matricular','cad-matricular','depois','pri','check'))+'</div>';
+  } else {
+    h='<h2 id="modal-t">Anamnese de '+m.ini.split(' ')[0]+'</h2><p class="cs">Histórico de saúde e desenvolvimento. '+chip('Dado sensível','warn')+' Só o Administrador e o profissional do aluno veem.</p>'+cadPassos()+
+      cadPick('diag','Diagnóstico ou hipótese',CAD_ANAM.diag,[0],false)+
+      cadIn('laudo','Detalhes do laudo','autocomplete="off" placeholder="nível de suporte, quem laudou, data"')+
+      cadPick('ter','Terapias em andamento',CAD_ANAM.ter,[],false)+
+      '<div class="two">'+cadIn('med','Medicação em uso','autocomplete="off" placeholder="nome e horário"')+cadIn('alerg','Alergias ou restrições','autocomplete="off"')+'</div>'+
+      cadPick('com','Comunicação',CAD_ANAM.com,[0],true)+
+      cadPick('sens','Sensibilidade sensorial',CAD_ANAM.sens,[],false)+
+      cadTx('regula','O que ajuda e o que desregula','Ex.: antecipar a próxima atividade ajuda; barulho alto desregula.')+
+      cadTx('espera','O que a família espera','Ex.: mais autonomia para se vestir e melhorar o equilíbrio.')+
+      err+'<div class="acts">'+btn('Pular por agora','cad-pular','','','')+btn('Salvar e seguir para o plano','cad-anam','','pri','check')+'</div>';
+  }
+  return h;
+}
+function cadErro(msg){var e=document.getElementById('cad-err');if(e)e.innerHTML=msg;return true}
+function cadAcao(a,id){
+  if(!cad) return false;
+  cadLer();
+  if(a==='cad-ir'){
+    if(cad.passo===0&&+id>0){if(!String(cad.v.aluno).trim()||!String(cad.v.resp).trim()||!String(cad.v.fone).trim()) return cadErro('Preencha o nome do aluno, o nome do responsável e o WhatsApp.')}
+    cad.passo=+id; document.getElementById('modal-c').innerHTML=cadHTML(); return true;
+  }
+  if(a==='cad-matricular'){
+    var pk=cadPlanoK(),v=parseFloat(String(cad.v.valor).replace(/\./g,'').replace(',','.'))||PRECO[pk];
+    var nasc=cad.v.nasc?new Date(cad.v.nasc+'T12:00'):null,idade=nasc?Math.max(1,Math.floor((new Date(2026,10,17)-nasc)/315576e5)):(parseInt(cad.v.idade,10)||rint(4,10));
+    var m={id:'n'+(planejar.length+1),ini:String(cad.v.aluno).trim(),idade:idade,resp:String(cad.v.resp).trim(),rel:cad.v.rel,fone:cad.v.fone,resp2:String(cad.v.resp2||'').trim()||null,
+      plano:pk,valor:v,venc:+cad.v.venc,taxa:!!cad.v.taxa,pref:cad.v.obsPre||'a combinar',desde:diasAtras(0),st:'planejamento',lgpd:cad.v.lgpd&&cad.v.lgpd[0]===1?'assinado':'link',por:perfil().curto};
+    planejar.unshift(m); cad.mid=m.id;
+    if(cad.pre) preMat.forEach(function(x){if(x.id===cad.pre)x.st='ok'});
+    if(id==='seguir'){cad.passo=2;document.getElementById('modal-c').innerHTML=cadHTML();return true}
+    closeModal(); location.hash='#clientes?aba=planejamento';
+    toast('Matrícula de <b>'+m.ini+'</b> feita. Ficou <b>em planejamento</b>'+(cadAdmin()?' até você montar o plano.':' até o Thiago montar o plano; ele vê na aba Em planejamento de Clientes.')+(m.lgpd==='link'?' O termo LGPD seguiria por link para '+m.resp.split(' ')[0]+'.':''));
+    return true;
+  }
+  if(a==='cad-pular'){var mp=cadM(); cad=null; openModal(planoFormHTML(mp,true)); return true}
+  if(a==='cad-anam'){
+    var m2=cadM(),pv=function(k){return (cad.v[k]||[]).map(function(i){return CAD_ANAM[k][i]})};
+    m2.anam={diag:pv('diag'),laudo:cad.v.laudo,ter:pv('ter'),med:cad.v.med,alerg:cad.v.alerg,com:pv('com')[0],sens:pv('sens'),regula:cad.v.regula,espera:cad.v.espera,em:new Date(2026,10,17)};
+    var mx=m2; cad=null; openModal(planoFormHTML(mx,true)); return true;
+  }
+  return false;
 }
 function planoFormHTML(x,novo){
   var pa=x.pa||{ini:new Date(2026,10,18),dias:[],hora:'15:00',dur:50,local:'Studio Jatiúca',profs:[],obj:[],seq:SEQ_PAD.slice()};
@@ -2209,7 +2304,10 @@ function acaoPerfil(el){
     case 'marcar-ontem': ontemSem.forEach(function(x){if(x.id===id)x.ok=true});toast('Presença registrada. Fica na auditoria que foi marcada pelo administrador.');break;
     case 'conferir': var cf=cliPorId(id);cf.conferido=true;toast('Pagamento de '+cf.ini+' conferido com o extrato.');break;
     case 'nao-achei': toast('Marcado para revisão. O Thiago vê um alerta para checar esse pagamento com a Helen.');return true;
-    case 'aprovar-pre': preMat.forEach(function(p){if(p.id===id&&p.st==='novo'){p.st='ok';planejar.unshift({id:'n'+(planejar.length+1),ini:p.ini,idade:p.idade,resp:p.resp,rel:p.rel,plano:p.plano,pref:p.hor,desde:diasAtras(0),st:'planejamento'})}});toast('Matrícula aprovada. O aluno fica <b>Em planejamento</b> até o Thiago montar o plano de atendimento; só então a agenda e a primeira mensalidade são geradas.');break;
+    case 'aprovar-pre': cadAbrir(0,null,preMat.filter(function(p){return p.id===id})[0]); return true;
+    case 'novo-aluno': cadAbrir(0); return true;
+    case 'cad-abrir': var cx=id.split('|'); cadAbrir(+cx[1],planejar.filter(function(x){return x.id===cx[0]})[0]); return true;
+    case 'cad-ir': case 'cad-matricular': case 'cad-anam': case 'cad-pular': return cadAcao(a,id);
     case 'modulos': openModal(modulosHTML()); return true;
     case 'tenant': tenantKey=TENANTS[id]?id:'studiothiago';vocKey=tenant().voc; try{localStorage.setItem('tenant',tenantKey);localStorage.setItem('vocab',vocKey)}catch(x){} aplicaTenant(); render(); return true;
     case 'vocab': vocKey=VOC_PRESETS[id]?id:'studio'; try{localStorage.setItem('vocab',vocKey)}catch(x){} document.getElementById('modal-c').innerHTML=modulosHTML(); render(); return true;
