@@ -709,8 +709,8 @@ var ROUTES = {
 };
 var ORDER = ['dashboard','clientes','financeiro','aulas','pais','recuperacao','equipe','parcerias'];
 var INFO = {
-  clientes:{fase:'versão 1, etapa 4', itens:['Alunos, responsáveis e matrículas','Plano, valor acordado e dia de vencimento','Status ativo e inativo, com motivo de saída','Histórico completo de cada aluno']},
-  financeiro:{fase:'versão 1, etapa 1', itens:['Mensalidade gerada todo mês por aluno; pagamento registrado pela Gestora (versão 1.0)','Saídas: contas a pagar por categoria, fixas que se repetem e fluxo de caixa','Inadimplentes e a vencer, com botão para cobrar pelo WhatsApp','Receita por linha: mensalidade, home care, eventos, consultoria, palestras e loja','Recibos em PDF']},
+  clientes:{fase:'versão 1, etapa 4', itens:['Alunos, responsáveis e matrículas','Plano, valor combinado e dia de vencimento','Status ativo e inativo, com motivo de saída','Histórico completo de cada aluno']},
+  financeiro:{fase:'versão 1, etapa 1', itens:['Mensalidade gerada todo mês por aluno; pagamento registrado pelo Gestor ou pelo Administrador (versão 1.0)','Saídas: contas a pagar por categoria, fixas que se repetem e fluxo de caixa','Vencidas e a vencer, com botão para cobrar pelo WhatsApp','Receita por linha: mensalidade, home care, eventos, consultoria, palestras e loja','Recibo para enviar no WhatsApp do responsável ou baixar em PDF']},
   aulas:{fase:'versão 1, etapa 2', itens:['Plano de atendimento montado pelo Administrador','Agenda por profissional','Presença e faltas','Registro rápido de aula pelo celular']},
   pais:{fase:'depois da versão 1', itens:['Registros de aula liberados para as famílias','Plano terapêutico e metas','Relatórios solicitados pelos pais','Acesso das famílias ao portal']},
   recuperacao:{fase:'depois da versão 1', itens:['Clientes inativos com motivo de saída','Botão Recuperar abre o WhatsApp do último responsável','Resultado de cada tentativa','Leads novos e funil de matrícula']},
@@ -719,7 +719,7 @@ var INFO = {
 };
 var FL = {
   'aba=saidas':'Saídas','aba=caixa':'Fluxo de caixa',
-  'status=ativo':'Clientes ativos','status=inadimplente':'Inadimplentes','status=avencer':'A vencer','status=pago':'Em dia',
+  'status=ativo':'Clientes ativos','status=inadimplente':'Vencidas','status=avencer':'A vencer','status=pago':'Em dia',
   'status=inativo':'Inativos','periodo=3m':'Últimos 3 meses','periodo=hoje':'Hoje','periodo=mes':'Mês atual',
   'resultado=voltou':'Resultado: voltou','aba=leads':'Aba: leads','pendencia=relatorios':'Relatórios pendentes',
   'pendencia=sem-feedback':'Sem feedback há 30+ dias','pendencia=liberar':'Registros por liberar','status=ativa':'Parcerias ativas',
@@ -805,7 +805,7 @@ function catDV(k){return totD(function(x){return x.cat===k})}
 pagoMes[11]=totD(function(x){return x.st==='paga'});
 var KPIS=[
   {k:'ativos',n:'Clientes ativos'},{k:'receita',n:'Receita do mês'},{k:'resultado',n:'Resultado do mês'},
-  {k:'inad',n:'Inadimplentes'},{k:'perdas',n:'Perdas em 3 meses'},{k:'ticket',n:'Ticket médio'},
+  {k:'inad',n:'Mensalidades vencidas'},{k:'perdas',n:'Perdas em 3 meses'},{k:'ticket',n:'Ticket médio'},
   {k:'conversao',n:'Conversão de leads',mod:'recuperacao'},{k:'equipe',n:'Profissionais e ocupação'},{k:'parcerias',n:'Parcerias ativas',mod:'parcerias'}
 ];
 var BLOCOS=[
@@ -820,7 +820,7 @@ var BLOCOS=[
   {k:'clientes',n:'Clientes ativos, entradas e saídas',d:'Evolução da base de alunos',w:'c8'},
   {k:'funil',n:'Funil de novos alunos',d:'Do contato à matrícula',w:'c4',mod:'recuperacao'},
   {k:'hoje',n:'Aulas de hoje',d:'Agenda do dia com presença',w:'c8'},
-  {k:'feedback',n:'Feedback aos pais',d:'Retorno às famílias nos últimos 30 dias',w:'c4',mod:'pais'},
+  {k:'feedback',n:'Feedback aos pais',d:'Retorno às famílias nos últimos 30 dias',w:'c4',mod:'pais',clinico:true},
   {k:'linhas',n:'Receita por linha',d:'Mensalidades, home care, eventos, loja…',w:'c4'},
   {k:'ocupacao',n:'Ocupação semanal das aulas',d:'Mapa de horários cheios e vazios',w:'c8'},
   {k:'motivos',n:'Motivos de saída',d:'Por que os alunos saíram em 12 meses',w:'c4'},
@@ -854,7 +854,7 @@ function painelHTML(){
   var d=dashLer(), h='', grade='';
   function fecha(){if(grade){h+='<section class="grid g12 dense">'+grade+'</section>';grade=''}}
   d.ordem.forEach(function(k){
-    var b=blocoDe(k); if(!b||d.ocultos.indexOf(k)>-1||!modOn(b.mod)) return;
+    var b=blocoDe(k); if(!b||d.ocultos.indexOf(k)>-1||!modOn(b.mod)||(sessao==='gestor'&&b.clinico)) return; /* ADR 0020: Gestor vê o painel do Admin sem blocos clínicos */
     var html=BLOCO[k](d); if(!html) return;
     if(b.w==='full'){fecha();h+=html} else grade+=html;
   });
@@ -876,7 +876,7 @@ var BLOCO={
     '<div class="card"><div class="health">'+
       '<div class="h-item"><small>Receita</small><b><span class="dot good"></span>No ritmo</b></div>'+
       '<div class="h-item"><small>Resultado previsto</small><b><span class="dot good"></span>Positivo, '+pct(prevRes,totPrev)+'% de margem</b></div>'+
-      '<div class="h-item"><small>Inadimplência, meta até 8%</small><b><span class="dot warn"></span>Atenção, '+pct(venc,totC)+'%</b></div>'+
+      '<div class="h-item"><small>Mensalidades vencidas</small><b><span class="dot warn"></span>Atenção, '+pct(venc,totC)+'%</b></div>'+
       '<div class="h-item"><small>Retenção</small><b><span class="dot good"></span>Estável, '+churn+'% ao mês</b></div>'+
       (modOn('pais')?'<div class="h-item"><small>Feedback aos pais</small><b><span class="dot warn"></span>Atenção, '+pct(feedOk,feedTot)+'% em dia</b></div>':'<div class="h-item"><small>Planos de atendimento</small><b><span class="dot warn"></span>'+planejarAbertos().length+' sem plano, '+renovar().length+' a renovar</b></div>')+
     '</div>'+fonte('pagamentos e contas registrados pela Gestora; retenção pelas saídas com motivo','reg')+'</div></section>';
@@ -910,7 +910,7 @@ var BLOCO={
       '</div><div class="insight">Equipe e aluguel são <b>'+pct(catDV('equipe')+catDV('aluguel'),tot)+'%</b> das saídas.</div></div>';
   },
   receita:function(){
-    return '<div class="card c8"><div class="ch"><div><div class="ct">Receita prevista e recebida</div><div class="cs">Valores em R$ mil. O mês atual está em andamento.'+fonte('recebido = pagamentos registrados pela Gestora; previsto = valor acordado de cada aluno + lançamentos','reg')+'</div></div>'+
+    return '<div class="card c8"><div class="ch"><div><div class="ct">Receita prevista e recebida</div><div class="cs">Valores em R$ mil. O mês atual está em andamento.'+fonte('recebido = pagamentos registrados pela Gestora; previsto = valor combinado de cada aluno + lançamentos','reg')+'</div></div>'+
     '</div><div class="key"><span><i style="background:var(--brand)"></i>Recebido</span><span><i class="dash"></i>Previsto</span></div><div id="ch-rev"></div></div>';
   },
   linhas:function(){
@@ -990,7 +990,7 @@ var BLOCO={
   },
   planos:function(){
     var maxPl=Math.max.apply(null,planos.map(function(p){return p.q}));
-    return '<div class="card c4"><div class="ch"><div><div class="ct">Alunos por plano</div><div class="cs">Receita mensal prevista por plano'+fonte('plano e valor acordado na matrícula','auto')+'</div></div></div><div class="rows">'+
+    return '<div class="card c4"><div class="ch"><div><div class="ct">Alunos por plano</div><div class="cs">Receita mensal prevista por plano'+fonte('plano e valor combinado na matrícula','auto')+'</div></div></div><div class="rows">'+
       planos.map(function(p){return row(p.n,'<b>'+p.q+'</b> · R$ '+mil(p.q*p.preco)+' mil',pct(p.q,maxPl),'','clientes','plano='+p.k)}).join('')+'</div>'+
       '<div class="insight">Ticket médio: <b>'+brl(ticketMedio())+'</b></div></div>';
   },
@@ -1024,7 +1024,7 @@ var KPI={
       sparkline(recebido.slice(-7,-1).map(function(v,i){return v-pagoMes.slice(-7,-1)[i]}),'var(--good-fill)')+fonte('entradas registradas − contas pagas registradas','reg'))},
   inad:function(){var venc=carteira.vencidas,totC=carteira.pagas+carteira.avencer+carteira.vencidas,inadV=sum(aging.map(function(a){return a.v}));
     return go('financeiro','status=inadimplente','card kpi',
-      '<div class="kpi-h">'+icon('alert')+'Inadimplentes'+goBtn()+'</div>'+
+      '<div class="kpi-h">'+icon('alert')+'Vencidas'+goBtn()+'</div>'+
       '<div class="kpi-v">'+venc+' <small>clientes</small></div>'+
       '<div class="kpi-s"><span class="chip warn">'+pct(venc,totC)+'% da carteira</span><span>'+brl(inadV)+'</span></div>'+
       '<div class="bar-track" style="margin-top:4px"><div class="bar-fill warn" style="width:'+pct(venc,totC)+'%"></div></div>'+fonte('mensalidades vencidas além da carência do contrato, sem pagamento registrado','reg'))},
@@ -1037,7 +1037,7 @@ var KPI={
   ticket:function(){return go('clientes','','card kpi',
       '<div class="kpi-h">'+icon('users')+'Ticket médio'+goBtn()+'</div>'+
       '<div class="kpi-v">'+brl(ticketMedio())+'</div>'+
-      '<div class="kpi-s"><span class="chip mute">'+planos.map(function(p){return p.q}).join(' · ')+'</span><span>básico, essencial, premium</span></div>'+fonte('plano e valor acordado na matrícula','auto'))},
+      '<div class="kpi-s"><span class="chip mute">'+planos.map(function(p){return p.q}).join(' · ')+'</span><span>básico, essencial, premium</span></div>'+fonte('plano e valor combinado na matrícula','auto'))},
   conversao:function(){return go('recuperacao','aba=leads','card kpi',
       '<div class="kpi-h">'+icon('arrow')+'Conversão de leads'+goBtn()+'</div>'+
       '<div class="kpi-v">'+pct(funil[3].q,funil[0].q)+'% <small>em 30 dias</small></div>'+
@@ -1335,7 +1335,7 @@ function cobrancaRow(c){
   if(c.fin==='vencida'){sub+='venceu em '+dm(c.due)+(c.parcelas>1?' (outubro e novembro em aberto)':'');
     acts=(c.cobrado?chip('Cobrado hoje','info'):btn('Cobrar','cobrar',c.id,'wa','chat'))+btn('Dados do Pix','pix',c.id)+btn('Registrar pagamento','pagar',c.id,'pri','check');}
   else if(c.fin==='avencer'){sub+='vence em '+dm(c.due);acts=(c.cobrado?chip('Lembrete enviado','info'):btn('Lembrete','lembrete',c.id,'','send'))+btn('Registrar pagamento','pagar',c.id,'ghost','check');}
-  else {sub+='pago em '+dm(c.pagoEm)+' · '+c.via+' · registrado por '+(c.regPor||'Helen');acts=btn('Recibo','recibo',c.id,'','doc');}
+  else {sub+='pago em '+dm(c.pagoEm)+' · '+c.via+' · registrado por '+(c.regPor||'Helen');acts=btn('Recibo','recibo',c.id,'','doc')+btn('Cancelar','cancelar-pag',c.id,'ghost');}
   return li(av(c.ini,c.fin==='vencida'?'bad':c.fin==='avencer'?'warn':''),c.ini+' · <span class="money">'+brl(valorAberto(c))+'</span>',sub,finChip(c)+acts,null,' data-s="'+esc(norm(c.ini+' '+c.resp))+'"');
 }
 function financeiroHTML(){
@@ -1349,12 +1349,12 @@ function financeiroHTML(){
   if(f.aba==='extrato') return h+versaoFin()+extratoHTML()+rodape('financeiro');
   if(f.aba==='saidas') return h+saidasFinHTML(f)+rodape('financeiro');
   if(f.aba==='caixa') return h+fluxoCaixaHTML()+rodape('financeiro');
-  var regra=versaoFin()+'<div class="insight">'+icon('alert')+' Na versão 1.0, <b>quem diz que foi pago é a Helen</b>. O sistema gera a mensalidade de cada aluno e marca como <b>vencida</b> sozinho quando passa o vencimento. Ela só vira <b>paga</b> quando a Helen registra o pagamento, a partir do comprovante recebido no WhatsApp ou do extrato do banco. Fica registrado quem registrou e quando.</div>';
+  var regra=versaoFin()+'<div class="insight">'+icon('alert')+' Na versão 1.0, <b>quem diz que foi pago é o Gestor ou o Administrador</b>. O sistema gera a mensalidade de cada aluno e marca como <b>vencida</b> sozinho quando passa o vencimento. Ela só vira <b>paga</b> quando alguém registra o pagamento, a partir do comprovante recebido no WhatsApp ou do extrato do banco. Fica registrado quem registrou e quando.</div>';
   if(f.categoria){
     var ln=linhas.filter(function(l){return l.k===f.categoria})[0];
     h+=extraFiltro('financeiro',ln.n);
     if(f.categoria==='mensalidades'){
-      h+=stats([stat('Recebido em mensalidades',brl(vP),pagos.length+' de 62 cobranças'),stat('Vencidas',brl(vV),venc.length+' alunos','bad'),stat('A vencer',brl(vA),aven.length+' alunos'),stat('Previsto no mês',brl(sum(clientes.map(function(c){return c.valor}))),'valor acordado de cada aluno')]);
+      h+=stats([stat('Recebido em mensalidades',brl(vP),pagos.length+' de 62 cobranças'),stat('Vencidas',brl(vV),venc.length+' alunos','bad'),stat('A vencer',brl(vA),aven.length+' alunos'),stat('Previsto no mês',brl(sum(clientes.map(function(c){return c.valor}))),'valor combinado de cada aluno')]);
       h+=cardList('Cobranças de novembro','Mensalidades do studio, uma por aluno',venc.concat(aven,pagos).map(cobrancaRow));
     } else {
       var ls=lancamentos[f.categoria];
@@ -1655,27 +1655,6 @@ function pendenciasHTML(){
     itens.map(function(x){return li('<span class="pn'+(x[2]?'':' ok')+'">'+x[2]+'</span>',x[3],x[4]+' · '+x[5],x[2]?goBtn():chip('Em dia','good'),href(x[0],x[1]))}).join('')+'</div></div>';
 }
 
-/* ---------- painel do Gestor ---------- */
-function painelGestorHTML(){
-  var venc=clientes.filter(function(c){return c.fin==='vencida'}),aven=clientes.filter(function(c){return c.fin==='avencer'}),
-      para=saidasL.filter(function(s){return s.st==='recuperar'}).length;
-  var h='<section class="summary"><div class="card sum-text"><span class="eyebrow">Seu dia, Helen</span><p>Há <em>'+venc.length+' cobranças vencidas</em> para cobrar, <em>'+preMat.filter(function(p){return p.st==='novo'}).length+' pré-matrículas</em> para conferir'+(modOn('recuperacao')?' e <em>'+leads.filter(function(l){return l.semResp}).length+' leads</em> esperando resposta':'')+'. '+planejarAbertos().length+' clientes aguardam o plano de atendimento do Thiago.</p></div>'+
-    '<div class="card"><div class="ct">O que é seu</div><ul class="todo" style="margin-top:10px"><li>Cobrar pelo WhatsApp e registrar cada pagamento (comprovante ou extrato)</li><li>Lançar as contas do studio e registrar quando forem pagas</li><li>Matrículas, cadastro de responsáveis e termo LGPD</li>'+(modOn('recuperacao')?'<li>Leads, follow-up e recuperação de inativos</li>':'')+'</ul><div class="insight">Depois da matrícula, quem monta o plano de atendimento (horários, profissionais, objetivos) é o Thiago. Você vê a parte operacional do plano, sem objetivos nem registros de aula.</div></div></section>';
-  h+='<div class="sec-t">Fazer hoje</div><section class="grid alerts">'+
-    go('financeiro','status=inadimplente','card alert bad','<span class="n">'+venc.length+'</span><span class="t"><b>Cobranças vencidas</b>'+brl(sum(venc.map(valorAberto)))+' em aberto'+fonte('vencimento passou sem pagamento registrado pela Gestora','reg')+'</span>'+goBtn())+
-    go('financeiro','aba=saidas','card alert bad','<span class="n">'+contas.filter(function(x){return x.st!=='paga'}).length+'</span><span class="t"><b>Contas a pagar</b>'+contas.filter(function(x){return x.st==='vencida'}).length+' vencida, '+brl(totD(function(x){return x.st!=='paga'}))+' até 30/11'+fonte('contas lançadas por você; fixas se repetem todo mês','reg')+'</span>'+goBtn())+
-    go('financeiro','status=avencer','card alert warn','<span class="n">'+aven.length+'</span><span class="t"><b>Lembretes a enviar</b>vencem até 25/11'+fonte('vencimento das cobranças','auto')+'</span>'+goBtn())+
-    (modOn('recuperacao')?go('recuperacao','aba=leads','card alert warn','<span class="n">'+leads.filter(function(l){return l.semResp}).length+'</span><span class="t"><b>Leads sem resposta</b>chegaram pelo formulário'+fonte('formulário do link da bio','auto')+'</span>'+goBtn())+
-    go('recuperacao','status=inativo','card alert info','<span class="n">'+para+'</span><span class="t"><b>Inativos para recuperar</b>com WhatsApp do responsável'+fonte('saída com motivo + suas tentativas','reg')+'</span>'+goBtn()):'')+
-  '</section>';
-  h+='<div class="sec-t">Pendências</div>'+pendenciasHTML();
-  h+='<div class="sec-t">Números do mês</div>'+stats([
-    stat('Clientes ativos',62,'+3 no mês, meta de 100'),
-    stat('Recebido no mês','R$ '+mil(recebido[11])+' mil',pct(recebido[11],previsto[11])+'% do previsto'),
-    stat('Inadimplência',pct(venc.length,62)+'%','meta: até 8%','warn'),
-    modOn('recuperacao')?stat('Leads no mês',leads.length,'5 viraram matrícula'):stat('Aguardando plano',planejarAbertos().length,'o Thiago monta depois da matrícula','warn')]);
-  return h+'<p class="foot">Protótipo com dados fictícios. Visão do perfil Gestor.</p>';
-}
 
 
 /* ---------- plano de atendimento (HLD 06): só o Administrador monta, logo depois da matrícula ---------- */
@@ -1899,7 +1878,7 @@ function cadHTML(){
     var pk=cadPlanoK();
     h='<h2 id="modal-t">Contrato de '+cad.v.aluno.split(' ')[0]+'</h2><p class="cs">Plano comercial, valor e vencimento.</p>'+cadPassos()+
       cadPick('plano','Plano',['Básico · 1x por semana · '+brl(450),'Essencial · 2x por semana · '+brl(880),'Premium · 3x por semana · '+brl(1100)],[1],true)+
-      '<div class="two">'+cadIn('valor','Valor acordado por mês','inputmode="decimal" placeholder="valor da tabela"')+cadSel('venc','Vencimento',[['5','todo dia 5'],['10','todo dia 10'],['15','todo dia 15'],['20','todo dia 20']],'10')+'</div>'+
+      '<div class="two">'+cadIn('valor','Valor combinado por mês (já com o desconto)','inputmode="decimal" placeholder="valor da tabela"')+cadSel('venc','Vencimento',[['5','todo dia 5'],['10','todo dia 10'],['15','todo dia 15'],['20','todo dia 20']],'10')+'</div>'+
       '<label class="check"><input type="checkbox" name="taxa"'+(cadV('taxa',false)?' checked':'')+'> Cobrar taxa de matrícula (lançamento avulso, fora da mensalidade)</label>'+
       (cad.v.obsPre?'<div class="insight">Na pré-matrícula, a família preferiu <b>'+cad.v.obsPre+'</b>.</div>':'')+
       '<div class="insight">A primeira mensalidade só é gerada quando o plano de atendimento ficar pronto. Até lá, o aluno fica <b>Em planejamento</b>, sem aula e sem cobrança.</div>'+
@@ -1977,8 +1956,8 @@ function salvarPlano(form){
   toast('Plano de '+x.ini+' salvo. Cronograma gerado: <b>'+n+' aulas</b> de '+dm(ini)+' a '+dmy(pa.fim)+', cada uma já com o profissional.'+(novo?' A primeira mensalidade foi gerada e o aluno passa a <b>Ativo</b>.':(dias.length!==PVEZ[x.plano]?' Atenção: o plano comercial prevê '+PVEZ[x.plano]+' por semana; confira o valor com a Helen.':'')));
   render();
 }
-var PARAMS_CONTRATO=[['Metas','100 clientes, inadimplência até 8%, presença de 90%',1],['Semáforos','faixas de "no ritmo", "estável" e churn',0],
-  ['Cliente ativo','quem conta como ativo (pausa e férias contam?)',0],['Cliente inadimplente','dias de carência depois do vencimento',0],
+var PARAMS_CONTRATO=[['Metas','100 clientes e presença de 90% (a definir com o Studio)',1],['Semáforos','faixas de "no ritmo", "estável" e churn',0],
+  ['Cliente ativo','quem conta como ativo (pausa e férias contam?)',0],['Vencimento em dia não útil','passa para o próximo dia útil',1],
   ['Falta e reposição','prazo para repor, se falta avisada dá reposição, se falta conta no pagamento do profissional',0],
   ['Multa, juros e descontos','percentuais e regra para vencimento em fim de semana ou feriado',0]];
 function modulosHTML(){
@@ -1998,8 +1977,8 @@ function modulosHTML(){
 /* ---------- conciliação, pré-matrículas, pendências de aula ---------- */
 var CHAVE_PIX='CNPJ 12.345.678/0001-90';
 function aConferir(){return clientes.filter(function(c){return c.fin==='pago'&&c.pagoEm>=diasAtras(6)&&!c.conferido})}
-function versaoFin(){return '<div class="card versao"><div class="ch"><div><div class="ct">'+chip('Versão 1.0','info')+' Controle manual de pagamentos</div><div class="cs">Sem gateway de pagamento: a Helen cobra pelo WhatsApp com a chave Pix do studio e registra cada pagamento.</div></div></div>'+
-  '<div class="vgrid"><div><b>Agora (1.0)</b><ul class="todo"><li>Mensalidade gerada todo mês pelo sistema</li><li>Vencida marcada sozinha pela data</li><li>Cobrança pelo WhatsApp com chave Pix e valor</li><li>Pagamento registrado pela Helen, com recibo</li></ul></div>'+
+function versaoFin(){return '<div class="card versao"><div class="ch"><div><div class="ct">'+chip('Versão 1.0','info')+' Controle manual de pagamentos</div><div class="cs">Sem gateway de pagamento: o Gestor cobra pelo WhatsApp com a chave Pix do studio, e o Gestor ou o Administrador registra cada pagamento.</div></div></div>'+
+  '<div class="vgrid"><div><b>Agora (1.0)</b><ul class="todo"><li>Mensalidade gerada todo mês pelo sistema</li><li>Vencida marcada sozinha pela data</li><li>Cobrança pelo WhatsApp com chave Pix e valor</li><li>Pagamento registrado pelo Gestor ou pelo Administrador, com recibo</li><li>Pagamento errado é cancelado com motivo, nunca apagado</li><li>Vencimento em fim de semana ou feriado vai para o próximo dia útil</li></ul></div>'+
   '<div><b>Próximas versões (com gateway)</b><ul class="todo prox"><li>Pix com código único por mensalidade</li><li>Baixa automática quando o banco confirma</li><li>Lembretes automáticos antes do vencimento</li><li>Cartão com cobrança recorrente</li></ul></div></div></div>'}
 function extratoHTML(){
   var lst=clientes.filter(function(c){return c.fin==='pago'&&c.pagoEm>=diasAtras(6)}).sort(function(a,b){return b.pagoEm-a.pagoEm});
@@ -2015,6 +1994,17 @@ function registrarPagHTML(c){
     '<div class="fld"><span>Como você confirmou?</span>'+pickGroup('conf',['Comprovante no WhatsApp','Vi no extrato','Recebi em mãos'],[0],true)+'</div>'+
     (modOn('pais')?'<label class="check"><input type="checkbox" name="recibo" checked> Disponibilizar o recibo no portal da família</label>':'')+
     '<div class="auth-err" id="pag-err" role="alert"></div><button class="btn pri big" type="submit">'+icon('check')+'Registrar pagamento</button></form>';
+}
+function reciboHTML(c){
+  var kv=function(k,v){return '<div class="kv"><span>'+k+'</span><b>'+v+'</b></div>'};
+  return '<h2 id="modal-t">Recibo</h2><p class="cs">'+tenant().n+'</p>'+
+    kv('Aluno',c.ini)+kv('Responsável',c.resp)+kv('Referência','mensalidade de novembro')+kv('Valor',brl(c.valor))+kv('Pago em',dm(c.pagoEm)+' · '+c.via)+kv('Recebido por',c.regPor||'Helen')+
+    '<div class="two" style="margin-top:14px">'+btn('Enviar no WhatsApp','recibo-wa',c.id,'wa','chat')+btn('Baixar PDF','recibo-pdf',c.id,'','doc')+'</div>';
+}
+function cancelarPagHTML(c){
+  return '<h2 id="modal-t">Cancelar pagamento</h2><p class="cs">'+c.ini+' · '+brl(c.valor)+' · registrado por '+(c.regPor||'Helen')+'. O pagamento não é apagado: fica na auditoria com o motivo, e a mensalidade volta a ficar em aberto.</p>'+
+    '<form class="form" id="cancelar-pag-form" data-cli="'+c.id+'"><label class="fld"><span>Motivo</span><textarea class="inp" name="motivo" rows="3" placeholder="Ex.: registrado no aluno errado"></textarea></label>'+
+    '<div class="auth-err" id="canc-err" role="alert"></div><button class="btn pri big" type="submit">'+icon('check')+'Cancelar pagamento</button></form>';
 }
 function novaPreHTML(){
   return '<h2 id="modal-t">Nova pré-matrícula</h2><p class="cs">Com os dados que a família passou. Na versão 1, só a Gestora registra.</p><form class="form" id="pre-gestor-form" novalidate>'+
@@ -2061,16 +2051,16 @@ function clienteHTML(){
       '<div class="kv"><span>LGPD</span><b>Termo aceito em '+dm(c.consent)+'/'+String(c.consent.getFullYear()).slice(2)+'</b></div></div></div>';
   var cob='<div class="card '+(modOn('pais')?'c4':'c6')+'"><div class="ct">Plano e cobrança</div><div class="kvs">'+
       '<div class="kv"><span>Plano</span><b>'+PNOME[c.plano]+', '+PVEZ[c.plano]+'x por semana</b></div>'+
-      '<div class="kv"><span>Valor acordado</span><b>'+brl(c.valor)+(c.valor!==PRECO[c.plano]?' <small class="mut">(tabela '+brl(PRECO[c.plano])+')</small>':'')+'</b></div>'+
+      '<div class="kv"><span>Valor combinado</span><b>'+brl(c.valor)+(c.valor<PRECO[c.plano]?' <small class="mut">(tabela '+brl(PRECO[c.plano])+', desconto de '+brl(PRECO[c.plano]-c.valor)+')</small>':'')+'</b></div>'+
       '<div class="kv"><span>Vencimento</span><b>todo dia '+c.venc+'</b></div>'+
-      '<div class="kv"><span>Cobrança</span><b>Mensalidade gerada todo mês; a Helen cobra pelo WhatsApp e registra o pagamento</b>'+chip('Versão 1.0','info')+'</div></div></div>';
+      '<div class="kv"><span>Cobrança</span><b>Mensalidade gerada todo mês; o Gestor cobra pelo WhatsApp e o Gestor ou o Administrador registra o pagamento</b>'+chip('Versão 1.0','info')+'</div></div></div>';
   var fam='<div class="card '+(prof?'c6':'c4')+'"><div class="ct">Família e portal</div><div class="kvs">'+
       '<div class="kv"><span>Último retorno</span><b>'+(c.feedback>30?'<span class="neg">há '+c.feedback+' dias</span>':'há '+c.feedback+' dias')+'</b></div>'+
       '<div class="kv"><span>Acessos ao portal</span><b>'+c.acessos+' na semana</b></div>'+
       '<div class="kv"><span>Relatório pedido</span><b>'+(c.relatorio?c.relatorio.tipo:'Nenhum')+'</b></div></div></div>';
   if(!modOn('pais')) fam='';
   h+='<section class="grid g12">'+planoCardHTML(c)+resp+(prof?'':cob)+fam+
-    (prof?'':'<div class="card '+(gest||!modOn('pais')?'c12':'c6')+'"><div class="ct">Mensalidades</div><div class="cs">Pago quando a Helen registra; vencida sozinha pela data</div><div class="kvs">'+meses.join('')+'</div></div>')+
+    (prof?'':'<div class="card '+(gest||!modOn('pais')?'c12':'c6')+'"><div class="ct">Mensalidades</div><div class="cs">Pago quando o Gestor ou o Administrador registra; vencida sozinha pela data</div><div class="kvs">'+meses.join('')+'</div></div>')+
     (gest?'':'<div class="card '+(prof||!modOn('pais')?'c12':'c6')+'"><div class="ct">Últimas aulas</div><div class="cs">'+(modOn('pais')?'Registradas pelo profissional. A família só vê depois de liberado.':'Registro de evolução interno'+(sessao==='admin'?'. Se a família pedir, use Exportar evolução.':'; a família não acessa na versão 1.'))+'</div><div class="kvs">'+aulas.join('')+'</div></div>'+
       (!modOn('pais')?'':'<div class="card c12"><div class="ch"><div><div class="ct">Plano terapêutico</div><div class="cs">Metas do semestre, revisadas com a família. Visível no portal dos pais.</div></div>'+chip('Liberado à família','good')+'</div><div class="rows">'+
       metasDe(c).map(function(m){return row(m[0],'<b>'+m[1]+'%</b> da meta',m[1],m[1]<50?'warn':'')}).join('')+'</div></div>'))+
@@ -2470,11 +2460,14 @@ function enviarForm(form){
     var o=form.getAttribute('data-origem');leads.unshift({id:'l'+leads.length,ini:form.crianca.value.trim()||'Criança (nome não informado)',idade:form.idade.value||'?',resp:form.nome.value.trim(),rel:'Responsável',etapa:'contato',origem:o.charAt(0).toUpperCase()+o.slice(1),data:diasAtras(0),interesse:picked(form,'interesse')[0]||'Psicomotricidade',form:true,semResp:0});
     location.hash='#agendar?enviado=1&origem='+o;return}
   if(id==='plano-form'){salvarPlano(form);return}
+  if(id==='cancelar-pag-form'){var cc=cliPorId(form.getAttribute('data-cli'));if(!form.motivo.value.trim()){document.getElementById('canc-err').textContent='Informe o motivo. Ele fica na auditoria.';return}
+    cc.fin=cc.due<HOJE?'vencida':'avencer';cc.pagoEm=null;cc.conferido=false;
+    closeModal();toast('Pagamento de '+cc.ini+' cancelado por '+perfil().n+'. Motivo na auditoria: '+esc(form.motivo.value.trim())+'. A mensalidade voltou a ficar em aberto.');render();return}
   if(id==='pag-form'){var pc=cliPorId(form.getAttribute('data-cli')),v=parseFloat(String(form.valor.value).replace(/\./g,'').replace(',','.'));
     if(!(v>0)){document.getElementById('pag-err').textContent='Informe o valor recebido.';return}
     var dt=form.data.value?new Date(form.data.value+'T12:00:00'):diasAtras(0),fm=picked(form,'forma')[0]||'Pix',cfm=picked(form,'conf')[0]||'';
-    pc.fin='pago';pc.pagoEm=dt;pc.via=fm+(cfm?', '+cfm.toLowerCase():'');pc.regPor=perfil().curto;pc.parcelas=1;pc.cobrado=false;
-    closeModal();toast('Pagamento de '+pc.ini+' registrado ('+brl(v)+'). Fica na auditoria: registrado por '+perfil().curto+' em 17/11.'+(form.recibo&&form.recibo.checked?' O recibo já está no portal da família.':' O recibo fica disponível na ficha do aluno.'));render();return}
+    pc.fin='pago';pc.pagoEm=dt;pc.via=fm+(cfm?', '+cfm.toLowerCase():'');pc.regPor=perfil().n;pc.parcelas=1;pc.cobrado=false;
+    closeModal();toast('Pagamento de '+pc.ini+' registrado ('+brl(v)+'). Fica na auditoria: registrado por '+perfil().n+' (preenchido pelo login) em 17/11.'+(form.recibo&&form.recibo.checked?' O recibo já está no portal da família.':' O recibo fica disponível na ficha do aluno.'));render();return}
   if(id==='registro-form'){
     var cli=cliPorId(form.getAttribute('data-cli')),aula=agendaHoje.filter(function(x){return x.id===form.getAttribute('data-aula')})[0],
         sw=form.querySelector('[data-sw]'),lib=!!sw&&sw.getAttribute('aria-checked')==='true',at=picked(form,'ativ'),pres=picked(form,'pres')[0];
@@ -2500,7 +2493,10 @@ function acao(el){
     case 'lembrete': c.cobrado=true;toast('Lembrete amigável preparado para '+c.resp.split(' ')[0]+': vencimento em '+dm(c.due)+', com o valor e a chave Pix do studio. '+nota);break;
     case 'pix': toast('Copiado para colar no WhatsApp: <b>Chave Pix '+CHAVE_PIX+' · '+brl(valorAberto(c))+' · '+c.ini+'</b>');return;
     case 'pagar': openModal(registrarPagHTML(c));return;
-    case 'recibo': toast('Recibo em PDF de '+c.ini+' gerado e disponível no portal dos pais. '+nota);break;
+    case 'recibo': openModal(reciboHTML(c));return;
+    case 'cancelar-pag': openModal(cancelarPagHTML(c));return;
+    case 'recibo-wa': toast('Abriria o WhatsApp de '+c.resp+' com o texto do recibo de '+c.ini+'. Sem dado clínico. <small>Protótipo: nada é enviado.</small>');return;
+    case 'recibo-pdf': toast('Recibo de '+c.ini+' baixado em PDF, pronto para anexar. <small>Protótipo: nenhum arquivo é gerado.</small>');return;
     case 'portal': toast('Link do portal preparado para '+c.resp.split(' ')[0]+'. Pelo WhatsApp vai só o link; o acesso pede o código de 6 dígitos. '+nota);break;
     case 'recuperar': s.aberto=true;toast('<b>WhatsApp de '+s.resp.split(' ')[0]+'</b> abriria com: “Oi, '+s.resp.split(' ')[0]+'! Aqui é a Helen, d'+tenant().a+' '+tenant().n+'. Sentimos falta de '+s.ini+' por aqui...” Depois, marque o resultado em 1 toque.');break;
     case 'resultado': var r=el.getAttribute('data-r');s.aberto=false;s.res=r;s.tent.push({d:diasAtras(0),r:r});if(r==='Voltou'){s.st='voltou'}if(r==='Não contatar'){s.st='tentado';s.res='Pediu para não contatar'}toast('Resultado registrado: <b>'+r+'</b>.'+(r==='Não contatar'?' Esta família não aparece mais para contato.':''));break;
@@ -2568,7 +2564,7 @@ function render(){
   document.getElementById('brand-n').textContent=tenant().n;document.getElementById('brand-mark').innerHTML=marcaLogo();
   document.getElementById('side-foot').innerHTML='<b>'+p.n+'</b><br>Perfil '+p.papel+' · versão 1.0 do protótipo, com dados fictícios<br><button type="button" class="lnk" data-act="sair">Sair</button>';
   view.className=state.src?'src-on':'';
-  view.innerHTML = key==='dashboard' ? (sessao==='gestor'?painelGestorHTML():painelHTML()) : TELAS[key]();
+  view.innerHTML = key==='dashboard' ? painelHTML() : TELAS[key]();
   document.title = vocTexto(ROUTES[key].t)+' · '+tenant().n;
   if(key==='dashboard'&&sessao==='admin') drawAll();
   if(key==='dashboard'&&ultimaTela!=='dashboard') entradaDash(view); else if(revObs&&key!=='dashboard'){revObs.disconnect();revObs=null}
